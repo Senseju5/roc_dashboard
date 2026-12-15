@@ -25,14 +25,27 @@ second_df = remaining.loc[remaining.Date == remaining.Date.max()].set_index('Pla
 diff_df = max_df - second_df
 
 def reward_df(score):
-     reward = diff_df[[score]].loc[diff_df[score].isin(diff_df[[score]].sort_values(score,ascending=False)[score].unique()[:5])].sort_values(score,ascending=False).reset_index()
-     reward['Place'] = reward[[score]].rank(method='dense', ascending=False)
-     return reward
-                                        
+    # Exclude players without a valid weekly difference
+    valid_scores = diff_df[[score]].dropna()
 
-rp_reward = reward_df("RP Spent")
-orb_reward = reward_df("Wonder Orbs")
-activity_reward = reward_df("Activity Points")
+    # Find the five highest distinct score values
+    top_scores = valid_scores[score].nlargest(5).unique()
+
+    # Keep players matching those scores
+    reward = (
+        valid_scores.loc[valid_scores[score].isin(top_scores)]
+        .sort_values(score, ascending=False)
+        .reset_index()
+    )
+
+    # Calculate ranking (ties receive the same position)
+    reward['Place'] = (
+        reward[score]
+        .rank(method='dense', ascending=False)
+        .astype(int)
+    )
+
+    return reward
 
 def results(df, score):
     text_results = [f"{score}:", html.Br()]
